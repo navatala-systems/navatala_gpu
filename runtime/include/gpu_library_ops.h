@@ -24,7 +24,7 @@
  *
  * It is designed to be used together with the stable `gpu_runtime` API.
  *
- * Generated dispatch code (gpugen) includes this header when available.
+ * Dispatch code includes this header when available.
  */
 
 #include "gpu_runtime.h"
@@ -1027,7 +1027,7 @@ public:
 std::unique_ptr<LibraryOps> createLibraryOps();
 
 /**
- * Create a LibraryOps instance matching a gpugen backend string ("cuda", "hip", "metal").
+ * Create a LibraryOps instance matching a backend string ("cuda", "hip", "metal").
  * Returns nullptr if no matching GPU libraries are available.
  */
 std::unique_ptr<LibraryOps> createLibraryOpsForBackend(const std::string& backend);

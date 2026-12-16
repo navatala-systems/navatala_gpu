@@ -7,7 +7,7 @@ The goal is a portable, inspectable GPU library that can run across ROCm/HIP,
 CUDA, Metal, Vulkan compute, and OpenCL, while still dispatching to vendor
 libraries where those are the best backend for an operation.
 
-This distribution bundles two cooperating layers:
+This distribution includes:
 
 1. **`runtime/`** — a C++20 abstraction that presents one API over CUDA, HIP,
    Vulkan compute, OpenCL, and Metal. Handles device enumeration, memory
@@ -35,6 +35,11 @@ This distribution bundles two cooperating layers:
    Volume-of-Fluid pressure-projection workflow
    (`Navatala::Cfd::VofPressureOrchestrator`). Worked example, not a
    production solver; ships as code without a turnkey CMakeLists.
+
+4. **[Community runtime](runtime/gpu_runtime/community/README.md)** - a
+   separate CMake project for HIP or CUDA applications. It installs the
+   native runtime and package tool. Applications supply their own solver
+   kernels. The general-purpose kernel library stays here.
 
 ## Status
 
@@ -149,25 +154,17 @@ reports are documented in
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). External contributions to the
-hand-authored layers — runtime, examples, docs, tests, and tooling — are
-welcome through the normal pull-request flow. The kernel sources are
-regenerated as a unit; the contribution model for those paths is documented
-in CONTRIBUTING.md.
+We welcome feedback through Issues. We are not accepting pull requests
+or patches at this stage. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 For bug reports, backend validation results, or technical questions, open a
 GitHub Issue at <https://github.com/navatala-systems/navatala_gpu/issues>.
 
 ## Provenance
 
-The kernel sources under `kernels/{cuda,hip,opencl,vulkan,metal}/` and the
-generated Python facade modules under `python/navatala_gpu/` are produced
-from an upstream specification and regenerated together per release. The
-`kernels/manifest.json` file is the machine-readable provenance record;
+The `kernels/manifest.json` file is the machine-readable provenance record;
 [docs/KERNEL_INDEX.md](docs/KERNEL_INDEX.md) and
 [docs/BACKEND_COVERAGE.md](docs/BACKEND_COVERAGE.md) are rendered from it.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how patches against these paths
-are routed.
 
 ## License
 

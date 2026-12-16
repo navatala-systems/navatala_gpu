@@ -18,31 +18,12 @@ exactly what ships in the published distribution.
 - `docs/`: public API reference, backend coverage tables, kernel index, and the release checklist.
 - `tools/`: release-hygiene utilities and the trailer-policy hook installer.
 
-## Not Included
+## Scope and feedback
 
-- The internal specification source for the kernels and Python bindings.[^provenance]
-- The toolchain that produces those artifacts.
-- Internal discovery/orchestration pipeline scripts.
-- Private project integrations and unpublished validation infrastructure.
-- Private namespace paths and internal GPU IR type strings. Public manifests,
-  metadata, and registry lookup paths use stable public contract ids or public
-  kernel symbols instead.
-
-[^provenance]: This is a deliberate IP/scope choice for the alpha release.
-The artifacts ship as a developer-preview SDK; stable public contract ids keep
-support traceability without exposing private source layout. The contribution model below
-describes how patches against the regenerated paths are routed without
-requiring access to the internal specification source.
-
-## Contribution Model
-
-Hand-authored layers — runtime, examples, docs, tests, tooling — accept
-normal pull requests. The regenerated paths (kernel sources, generated Python
-facade modules, nanobind bindings) follow a different flow: bug reports and
-reproducers route through the maintainers, who apply the fix internally and
-regenerate the public tree. The repository ships a `Regen-Manifest-Trailer:`
-git hook that enforces this distinction on commits; see
-[`CONTRIBUTING.md`](../CONTRIBUTING.md) for the full policy.
+The [Community runtime](../runtime/gpu_runtime/community/README.md) is
+included. Applications provide their own solver kernels.
+Report defects or request features through [Issues](../CONTRIBUTING.md).
+We are not accepting pull requests or patches.
 
 ## Projection Boundary
 

@@ -185,12 +185,12 @@
 /// @def NAVATALA_VERSION_PATCH
 /// @brief Library version numbers following semantic versioning.
 #define NAVATALA_VERSION_MAJOR 0
-#define NAVATALA_VERSION_MINOR 1
+#define NAVATALA_VERSION_MINOR 4
 #define NAVATALA_VERSION_PATCH 0
 
 /// @def NAVATALA_VERSION_STRING
 /// @brief Library version as a string literal.
-#define NAVATALA_VERSION_STRING "0.1.0"
+#define NAVATALA_VERSION_STRING "0.4.0"
 
 // ============================================================================
 // Feature Detection

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+@PACKAGE_INIT@
+# Resolve before nested packages can change PACKAGE_PREFIX_DIR on older CMake.
+unset(NAVATALA_GPU_PACKAGE_TOOL CACHE)
+set_and_check(NAVATALA_GPU_PACKAGE_TOOL "@PACKAGE_CMAKE_INSTALL_BINDIR@/navatala_gpu_package")
+set_and_check(_community_metadata "@PACKAGE_CMAKE_INSTALL_BINDIR@/navatala_gpu_binary_metadata.py")
+unset(_community_metadata)
+include(CMakeFindDependencyMacro)
+find_dependency(OpenSSL 3 COMPONENTS Crypto)
+find_dependency(nlohmann_json CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/navatala_gpuTargets.cmake")
+set(navatala_gpu_BACKEND "@NAVATALA_GPU_BACKEND@")
+set(navatala_gpu_community_FOUND TRUE)
+if(NOT TARGET navatala_gpu::runtime OR NOT TARGET navatala_gpu::host)
+    set(navatala_gpu_FOUND FALSE)
+    set(navatala_gpu_NOT_FOUND_MESSAGE "Both Community targets are required")
+    return()
+endif()
+check_required_components(navatala_gpu)

@@ -6,6 +6,29 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+- Adds the standalone Community HIP and CUDA runtime and package tool.
+  Keeps the general kernel library, Python package and ABI 6.
+- The Community runtime's C interface is `<navatala_gpu/exec.h>`
+  (`navatala_gpu_exec_*` functions, execution ABI 15), with status codes in
+  `<navatala_gpu/status.h>`. Link the CMake targets `navatala_gpu::runtime`
+  and `navatala_gpu::host`; the package tool is `navatala_gpu_package`. It
+  installs into the same prefix as the ABI 6 `<navatala/navatala_ffi.h>`
+  runtime, and one program can include both interfaces.
+- Validates the runtime separately from the kernel library. This work was
+  planned as 0.3.0, which was never released; it ships in 0.4.0.
+- HIP: the matrix-core (MFMA) GEMM path runs only on GPUs with matrix
+  cores (gfx908, gfx90a, gfx942, gfx950). Forcing it on other GPUs returns
+  NOT_IMPLEMENTED instead of failing at kernel compile time.
+- HIP: rocBLAS GEMM is used only when rocBLAS has Tensile kernels for the
+  GPU architecture, checked before the first rocBLAS GEMM call. Without
+  them, automatic dispatch uses the portable path and a forced vendor
+  request returns NOT_IMPLEMENTED. Previously rocBLAS aborted the process.
+  The check is implemented for Linux; on Windows, rocBLAS GEMM is not used.
+
+## [0.2.0] - 2026-09-09
+
 ### Removed
 
 - Retired the Metal, OpenCL and Vulkan GLSL sources and Vulkan SPIR-V artifact for

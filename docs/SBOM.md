@@ -39,15 +39,7 @@ package.
 
 ## Scan Evidence
 
-Before tagging a public release, run the release hygiene checks from the root of
-the projected tree:
-
-```bash
-tools/check_generated_content_tells.sh .
-python tools/check_release_hygiene.py .
-```
-
-For distribution builds, also run package-level checks:
+Before tagging a release, run the package checks from the repository root:
 
 ```bash
 cmake -S . -B build-runtime \

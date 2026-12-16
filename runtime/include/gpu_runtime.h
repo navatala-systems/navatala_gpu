@@ -47,7 +47,7 @@ struct ProgramSource {
     // When non-empty alongside an Msl source, the Metal backend loads the compute
     // pipeline state from this serialized MTLBinaryArchive instead of JIT-compiling
     // it — bypassing the macOS Metal shader-compiler FSCache flock() contention that
-    // wedges multi-rank startup (Bug 7). Empty => compile from source and expose the
+    // wedges multi-rank startup. Empty => compile from source and expose the
     // freshly serialized archive via Program::getCompiledBytes() (format
     // "metalarchive") so the disk cache can persist it for subsequent loads.
     std::vector<std::uint8_t> binaryArchive;
@@ -130,7 +130,7 @@ enum class MemoryKind { Device, HostPinned, Managed };
 enum class MapMode { Read, Write, ReadWrite };
 enum class BackendKind { Auto, Cuda, Hip, Metal, OpenCl, Vulkan };
 
-// #1475 step 2 — call-site/phase attribution for the runtime staging census.
+// step 2 — call-site/phase attribution for the runtime staging census.
 // Push/pop a label onto a thread-local stack; the runtime's map/unmap/H2D/D2H/
 // D2D/sync/submit counters attribute to the current top label, dumped per-label
 // at process exit. No-ops unless NAVATALA_GPU_RUNTIME_PROFILE is set. Place

@@ -13,7 +13,7 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/cmake/NavatalaReleaseVersion.cmake")
 elseif(GPU_RUNTIME_PROFILE STREQUAL "SEALED_EXACT")
     message(FATAL_ERROR "SEALED_EXACT requires the recorded release-version transform")
 else()
-    set(NAVATALA_GPU_RELEASE_VERSION "0.1.6")
+    set(NAVATALA_GPU_RELEASE_VERSION "0.4.0")
 endif()
 project(navatala_gpu VERSION ${NAVATALA_GPU_RELEASE_VERSION} LANGUAGES CXX)
 
@@ -73,6 +73,11 @@ set(GPU_RUNTIME_USE_METAL  ${NAVATALA_GPU_USE_METAL}  CACHE BOOL "Enable Metal b
 
 if(NAVATALA_GPU_BUILD_RUNTIME)
     add_subdirectory(runtime)
+    if(GPU_RUNTIME_INSTALL_STANDALONE_ARTIFACTS)
+        include(GNUInstallDirs)
+        install(EXPORT gpu_runtime-targets FILE gpu_runtimeConfig.cmake
+            NAMESPACE gpu_runtime:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gpu_runtime)
+    endif()
 endif()
 
 if(NAVATALA_GPU_BUILD_EXAMPLES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/CMakeLists.txt")

@@ -23,6 +23,7 @@
 
 #include "../include/navatala/navatala_ffi.h"
 #include "gpu_library_ops.h"
+#include "hip_gemm_dispatch.h"
 #include "gpu_runtime.h"
 #include "pool_memory_resource.h"
 #include "stream_pool.h"
@@ -3571,6 +3572,15 @@ NavatalaErrorCode navatala_gpu_gemm_f16_f32_strided_batched(
         }
 
         const bool forced_mfma = gemm_impl == GemmImplementationSelector::Mfma;
+        // MFMA kernels exist only for matrix-core hardware. Refuse a forced MFMA
+        // request elsewhere before any vendor call, compilation or launch.
+        const bool hip_mfma_hw =
+            ctx_impl->backend == NAVATALA_BACKEND_HIP_FFI &&
+            ctx_impl->device &&
+            GpuRuntime::hip_arch_supports_mfma_f16(ctx_impl->device->getComputeCapability());
+        if (forced_mfma && !hip_mfma_hw) {
+            return NAVATALA_NOT_IMPLEMENTED;
+        }
         const bool vendor_required =
             gemm_impl == GemmImplementationSelector::Vendor ||
             vendor_mode == GemmVendorDispatchMode::Always;
@@ -3635,34 +3645,17 @@ NavatalaErrorCode navatala_gpu_gemm_f16_f32_strided_batched(
             return NAVATALA_NOT_IMPLEMENTED;
         }
 
-        const bool mfma_allowed =
-            gemm_impl != GemmImplementationSelector::Portable &&
-            ctx_impl->backend == NAVATALA_BACKEND_HIP_FFI;
-        if (mfma_allowed || forced_mfma) {
-            if (ctx_impl->backend != NAVATALA_BACKEND_HIP_FFI) {
-                if (forced_mfma) {
-                    return NAVATALA_NOT_IMPLEMENTED;
-                }
-            } else {
 #if NAVATALA_GPU_HAVE_HIP_TRANSFORMER_REGISTRY
-                const NavatalaErrorCode status = launch_hip_mfma_gemm_f16_f32(
-                    a_impl, b_impl, c_impl, m, n, k, alpha, beta,
-                    trans_a, trans_b, stride_a, stride_b, stride_c, batch_count,
-                    mfma_mode, queue, caller_queue);
-                if (status == NAVATALA_SUCCESS) {
-                    return NAVATALA_SUCCESS;
-                }
-                if (forced_mfma) {
-                    return status;
-                }
-#else
-                if (forced_mfma) {
-                    return NAVATALA_NOT_IMPLEMENTED;
-                }
-#endif
+        if (hip_mfma_hw && gemm_impl != GemmImplementationSelector::Portable) {
+            const NavatalaErrorCode status = launch_hip_mfma_gemm_f16_f32(
+                a_impl, b_impl, c_impl, m, n, k, alpha, beta,
+                trans_a, trans_b, stride_a, stride_b, stride_c, batch_count,
+                mfma_mode, queue, caller_queue);
+            if (status == NAVATALA_SUCCESS || forced_mfma) {
+                return status;
             }
         }
-
+#endif
         if (forced_mfma) {
             return NAVATALA_NOT_IMPLEMENTED;
         }

@@ -2,13 +2,24 @@
 // Copyright (c) 2026 Navatala Systems (OPC) Pvt Ltd
 
 #include "gpu_library_ops.h"
+#include "hip_gemm_dispatch.h"
+#include "rocblas_tensile_lookup.h"
 
 #include <hip/hip_runtime.h>
 #include <rocblas/rocblas.h>
 
+#include <filesystem>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <string>
+
+#if !defined(_WIN32)
+#include <link.h>
+#include <stdlib.h>
+#endif
 
 namespace GpuRuntime {
 namespace {
@@ -206,10 +217,49 @@ bool fitsRocBlasStride(std::int64_t value)
     return value >= 0;
 }
 
+// Path of the loaded rocBLAS shared library, found the way rocBLAS finds itself
+// (the last loaded object whose name contains "rocblas."). Empty if none.
+std::string loadedRocBlasSharedObject()
+{
+    std::string found;
+#if !defined(_WIN32)
+    dl_iterate_phdr(
+        [](struct dl_phdr_info* info, size_t, void* data) -> int {
+            if (info->dlpi_name && std::strstr(info->dlpi_name, "rocblas.")) {
+                *static_cast<std::string*>(data) = info->dlpi_name;
+            }
+            return 0;
+        },
+        &found);
+#endif
+    return found;
+}
+
+// Directory of the running executable with a trailing '/', as rocBLAS computes
+// it for a statically linked library. Empty if unknown.
+std::string executableDirectory()
+{
+    std::string dir;
+#if !defined(_WIN32)
+    if (char* path = realpath("/proc/self/exe", nullptr)) {
+        if (char* slash = std::strrchr(path, '/')) {
+            slash[1] = '\0';
+            dir = path;
+        }
+        std::free(path);
+    }
+#endif
+    return dir;
+}
+
 class HipRocBlasLibraryOps final : public UnsupportedLibraryOps {
 public:
     HipRocBlasLibraryOps()
     {
+        // rocBLAS binds the handle to the device current at creation.
+        if (hipGetDevice(&handleDevice_) != hipSuccess) {
+            handleDevice_ = -1;
+        }
         if (rocblas_create_handle(&handle_) != rocblas_status_success) {
             handle_ = nullptr;
             return;
@@ -251,6 +301,10 @@ public:
         }
 
         std::lock_guard<std::mutex> lock(mutex_);
+        const LibraryStatus vendorDevice = checkVendorDevice();
+        if (vendorDevice != LibraryStatus::Success) {
+            return vendorDevice;
+        }
         hipStream_t stream = static_cast<hipStream_t>(queue.nativeHandle());
         if (stream != currentStream_) {
             if (rocblas_set_stream(handle_, stream) != rocblas_status_success) {
@@ -314,7 +368,7 @@ public:
                 ldc);
         }
 
-        return status == rocblas_status_success ? LibraryStatus::Success : LibraryStatus::ExecutionFailed;
+        return rocblasGemmStatus(static_cast<int>(status));
     }
 
     LibraryStatus gemmF16F32(
@@ -336,6 +390,10 @@ public:
         }
 
         std::lock_guard<std::mutex> lock(mutex_);
+        const LibraryStatus vendorDevice = checkVendorDevice();
+        if (vendorDevice != LibraryStatus::Success) {
+            return vendorDevice;
+        }
         hipStream_t stream = static_cast<hipStream_t>(queue.nativeHandle());
         if (stream != currentStream_) {
             if (rocblas_set_stream(handle_, stream) != rocblas_status_success) {
@@ -423,13 +481,77 @@ public:
                 0);
         }
 
-        return status == rocblas_status_success ? LibraryStatus::Success : LibraryStatus::ExecutionFailed;
+        return rocblasGemmStatus(static_cast<int>(status));
     }
 
 private:
+    // rocBLAS aborts the process, instead of returning a status, when the
+    // device's architecture has no Tensile library. Answer before any rocBLAS
+    // call that could load the library. rocBLAS picks the library for the
+    // current HIP device and runs the GEMM on the handle's device, so both must
+    // be the same device. Called with mutex_ held. A definite answer is cached
+    // only on this handle while its library selection stays unchanged.
+    LibraryStatus checkVendorDevice()
+    {
+        int device = -1;
+        if (hipGetDevice(&device) != hipSuccess || device < 0 || device != handleDevice_) {
+            return LibraryStatus::NotSupported;
+        }
+        // rocBLAS retains its first Tensile base across handles. Never approve
+        // a different installation using assets that this process will not load.
+        // A refused lookup does not select the process base. Under this lock an
+        // approved handle and its device can only refer to that one directory.
+        rocblas_tensile::Inputs inputs;
+        inputs.envLibPath = std::getenv("ROCBLAS_TENSILE_LIBPATH");
+        // Common path: the process selection is immutable after approval and
+        // an absolute path cannot change meaning when the caller changes cwd.
+        if (supported_ && absoluteBase_ &&
+            (inputs.envLibPath ? overrideSet_ && overrideValue_ == inputs.envLibPath : !overrideSet_)) {
+            return LibraryStatus::Success;
+        }
+        static std::mutex processMutex;
+        static std::string retainedBase;
+        static std::string retainedAbsolute;
+        std::lock_guard<std::mutex> processLock(processMutex);
+        if (!inputs.envLibPath) {
+            static const auto sharedObject = loadedRocBlasSharedObject();
+            static const auto executableDir = executableDirectory();
+            inputs.sharedObject = sharedObject;
+            inputs.executableDir = executableDir;
+        }
+        const auto base = rocblas_tensile::baseDirectory(inputs);
+        if (base.empty()) return LibraryStatus::NotSupported;
+        std::error_code error;
+        const auto absolute = std::filesystem::absolute(base, error).string();
+        if (error || absolute.empty() ||
+            (!retainedBase.empty() && (retainedBase != base || retainedAbsolute != absolute))) {
+            return LibraryStatus::NotSupported;
+        }
+        if (supported_) return LibraryStatus::Success;
+        hipDeviceProp_t props{};
+        if (hipGetDeviceProperties(&props, device) != hipSuccess) {
+            return LibraryStatus::NotSupported;
+        }
+        if (!rocblas_tensile::findIn(base, props.gcnArchName).available) {
+            return LibraryStatus::NotSupported;
+        }
+        retainedBase = base;
+        retainedAbsolute = absolute;
+        absoluteBase_ = std::filesystem::path(base).is_absolute();
+        overrideSet_ = inputs.envLibPath != nullptr;
+        overrideValue_ = overrideSet_ ? inputs.envLibPath : "";
+        supported_ = true;
+        return LibraryStatus::Success;
+    }
+
     rocblas_handle handle_ = nullptr;
+    int handleDevice_ = -1;
     hipStream_t currentStream_ = nullptr;
     bool pointerModeHost_ = false;
+    bool supported_ = false;
+    bool absoluteBase_ = false;
+    bool overrideSet_ = false;
+    std::string overrideValue_;
     std::mutex mutex_;
 };
 

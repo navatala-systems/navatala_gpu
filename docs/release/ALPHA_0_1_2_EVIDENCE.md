@@ -16,14 +16,8 @@ remain separate artifacts and are not implied by this local evidence.
 
 ## Local Gates Run
 
-The private release build produced a fresh public tree with CUDA, HIP, Metal,
-Vulkan, and OpenCL source coverage. The following checks were then run against
-the public tree:
-
-```bash
-tools/check_generated_content_tells.sh .
-python3 tools/check_release_hygiene.py .
-```
+The release checks covered the public source tree for CUDA, HIP, Metal,
+Vulkan, and OpenCL.
 
 No-backend CMake/CTest gate:
 

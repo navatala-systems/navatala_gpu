@@ -13,7 +13,7 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/cmake/NavatalaReleaseVersion.cmake")
 elseif(GPU_RUNTIME_PROFILE STREQUAL "SEALED_EXACT")
     message(FATAL_ERROR "SEALED_EXACT requires the recorded release-version transform")
 else()
-    set(NAVATALA_GPU_RELEASE_VERSION "0.1.6")
+    set(NAVATALA_GPU_RELEASE_VERSION "0.4.0")
 endif()
 project(gpu_runtime VERSION ${NAVATALA_GPU_RELEASE_VERSION} LANGUAGES CXX)
 

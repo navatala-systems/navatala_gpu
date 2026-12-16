@@ -305,7 +305,29 @@ if(TARGET gpu_runtime)
     target_link_libraries(ffi_gemm_f16_f32_fallback_test PRIVATE gpu_runtime)
     target_include_directories(ffi_gemm_f16_f32_fallback_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/include")
+    # On a real HIP build the test queries the device architecture directly so
+    # that its MFMA expectation does not depend on the runtime's own decision.
+    set(_navatala_test_have_hip 0)
+    if(GPU_RUNTIME_USE_HIP AND NOT GPU_RUNTIME_NAVATALA_FFI_STUB)
+        find_package(hip QUIET)
+        if(hip_FOUND)
+            set(_navatala_test_have_hip 1)
+            target_link_libraries(ffi_gemm_f16_f32_fallback_test PRIVATE hip::host hip::amdhip64)
+        endif()
+    endif()
+    # Whether the runtime was built with rocBLAS, so that the test expects vendor
+    # BLAS only from a runtime that has it.
+    get_target_property(_navatala_test_have_rocblas gpu_runtime NAVATALA_GPU_HAVE_ROCBLAS)
+    if(NOT _navatala_test_have_rocblas)
+        set(_navatala_test_have_rocblas 0)
+    endif()
+    target_compile_definitions(ffi_gemm_f16_f32_fallback_test PRIVATE
+        NAVATALA_TEST_HAVE_HIP=${_navatala_test_have_hip}
+        NAVATALA_TEST_HAVE_ROCBLAS=${_navatala_test_have_rocblas})
     add_test(
         NAME ffi_gemm_f16_f32_fallback
         COMMAND ffi_gemm_f16_f32_fallback_test)
+    # Exit status 77 means the build has no GPU backend at all (stub build).
+    set_tests_properties(ffi_gemm_f16_f32_fallback PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+

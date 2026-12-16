@@ -142,9 +142,9 @@ static uint32_t clampToU32(NSUInteger v) {
 }
 
 // ============================================================================
-// #1475 runtime staging/readback census (env-gated, zero behavior change)
+// runtime staging/readback census (env-gated, zero behavior change)
 // ----------------------------------------------------------------------------
-// Now that the checkHostGuard_ byte-scan (#1474) is gone, the next host-orch
+// Now that the checkHostGuard_ byte-scan is gone, the next host-orch
 // win is likely a small set of high-frequency host<->device transfers / scalar
 // readbacks. These counters (relaxed atomic increments behind a cached-bool
 // branch) census the runtime staging paths; cumulative per-process (per-rank)
@@ -183,7 +183,7 @@ inline bool runtimeProfileEnabled() {
     }();
     return v;
 }
-// #1475 step 2 — per-label (call-site/phase) attribution. A shared label->counters
+// step 2 — per-label (call-site/phase) attribution. A shared label->counters
 // map (mutex-guarded on insert), a thread-local current-label stack pushed/popped by
 // GpuRuntime::RuntimeProfileScope, and a thread-local cached pointer to the current
 // label's counters (refreshed only on push/pop, so the hot increment path stays a
@@ -330,7 +330,7 @@ inline constexpr auto kMetalEventPollInterval = std::chrono::milliseconds(1);
 // Metal completion handler keeps it alive even if the MetalEvent itself is
 // destroyed first.
 //
-// Bug fix (#314, 2026-06-01): under heavy multi-rank (np>1) GPU load, wait()
+// Under heavy multi-rank (np>1) GPU load, wait()
 // returns as soon as the HARDWARE sharedEvent_.signaledValue reaches the target
 // (isComplete()'s fast path), often BEFORE the delayed GCD completion handler
 // fires. The solver then proceeds and destroys/reuses the MetalEvent. When the
@@ -345,12 +345,12 @@ struct MetalEventSync {
     std::mutex mu_;
     std::condition_variable cv_;
 
-    // Versioned mark (Bug 5, 2026-05-28): only mark complete if the value the
+    // Versioned mark: only mark complete if the value the
     // GCD handler was registered against still matches the current
     // recordedValue_ — so a delayed handler from a PREVIOUS record() cannot
     // falsely complete a re-recorded event. The lock is held across the flag
     // store AND notify so a waking waiter cannot drop its shared_ptr (and
-    // potentially destroy *this) while notify_all() is still in flight (#314).
+    // potentially destroy *this) while notify_all() is still in flight.
     void markComplete(uint64_t expectedValue) {
         std::lock_guard<std::mutex> lk(mu_);
         if (recordedValue_.load(std::memory_order_acquire) == expectedValue) {
@@ -433,7 +433,7 @@ public:
 
     // Shared sync state — captured (by shared_ptr copy) into the GCD completion
     // block in MetalQueue::record() so the block stays valid even if this
-    // MetalEvent is destroyed before the (delayed) handler fires (#314).
+    // MetalEvent is destroyed before the (delayed) handler fires.
     const std::shared_ptr<MetalEventSync>& sync() const { return sync_; }
 
 private:
@@ -595,7 +595,7 @@ private:
         if (kind_ != MemoryKind::HostPinned || hostStorage_.empty()) {
             return;
         }
-        // #1474 perf: the guard regions are constant 0xA5, so compare with
+        // perf: the guard regions are constant 0xA5, so compare with
         // SIMD-optimized std::memcmp against a cached reference block rather
         // than a byte-by-byte std::all_of(+lambda) that did not vectorize.
         // A host-CPU `sample` of the np>1 GAMG V-cycle showed this scan was
@@ -638,7 +638,7 @@ private:
 // ============================================================================
 
 // ----------------------------------------------------------------------------
-// Bug 7 (Metal FSCache flock contention) mitigation helpers.
+// Helpers to mitigate Metal FSCache flock contention.
 // MTLBinaryArchive lets us persist a compiled compute-pipeline binary in an
 // app-managed file and recreate the pipeline from it without re-entering the
 // shader compiler's shared FSCache (which serializes via flock() and wedges
@@ -908,7 +908,7 @@ public:
         }
         (void)flushPendingBlit(false, "submit");
 
-        // #312: wrap per-dispatch command encoding in an autorelease pool.
+        // Wrap per-dispatch command encoding in an autorelease pool.
         // [queue_ commandBuffer] / [cmd computeCommandEncoder] return
         // AUTORELEASED objects; the solver's main loop is plain C++ with no
         // run-loop to drain the thread's pool, so without an explicit pool the
@@ -1026,7 +1026,7 @@ public:
                     (void)flushPendingBlit(false, "blit-limit");
                 }
             } else {
-                @autoreleasepool {  // #312: drain autoreleased command buffer/encoder per blit
+                @autoreleasepool {  // Drain autoreleased command buffer/encoder per blit
                     id<MTLCommandBuffer> cmd = newCommandBuffer("memcpy-d2d");
                     id<MTLBlitCommandEncoder> enc = newBlitEncoder(cmd, "memcpy-d2d");
                     if (!cmd || !enc) {
@@ -1070,7 +1070,7 @@ public:
                 (void)flushPendingBlit(false, "blit-limit");
             }
         } else {
-            @autoreleasepool {  // #312: drain autoreleased command buffer/encoder per blit
+            @autoreleasepool {  // Drain autoreleased command buffer/encoder per blit
                 id<MTLCommandBuffer> cmd = newCommandBuffer("memcpy");
                 id<MTLBlitCommandEncoder> enc = newBlitEncoder(cmd, "memcpy");
                 if (!cmd || !enc) {
@@ -1133,7 +1133,7 @@ public:
 
         (void)flushPendingCompute(false, "record");
         (void)flushPendingBlit(false, "record");
-        @autoreleasepool {  // #312: drain autoreleased command buffer per record
+        @autoreleasepool {  // Drain autoreleased command buffer per record
             id<MTLCommandBuffer> cmd = newCommandBuffer("record");
             if (!cmd) throw std::runtime_error("Failed to create Metal command buffer for record");
 
@@ -1143,7 +1143,7 @@ public:
                     [cmd encodeSignalEvent:se value:v];
                 }
             }
-            // Bug 5 + #314 fix: capture the per-record value v AND a shared_ptr
+            // Capture the per-record value v AND a shared_ptr
             // copy of the event's sync state. v guards against a delayed handler
             // from an earlier record() falsely completing a re-recorded event;
             // the shared_ptr keeps the cv/mutex alive so a handler that fires
@@ -1165,7 +1165,7 @@ public:
 
         (void)flushPendingCompute(false, "wait");
         (void)flushPendingBlit(false, "wait");
-        @autoreleasepool {  // #312: drain autoreleased command buffer per wait
+        @autoreleasepool {  // Drain autoreleased command buffer per wait
             id<MTLCommandBuffer> cmd = newCommandBuffer("wait");
             if (!cmd) throw std::runtime_error("Failed to create Metal command buffer for wait");
 

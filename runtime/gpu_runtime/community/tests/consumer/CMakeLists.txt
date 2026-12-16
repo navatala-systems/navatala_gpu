@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.18)
+project(community_consumer LANGUAGES C CXX)
+set(NAVATALA_GPU_PACKAGE_TOOL "stale" CACHE FILEPATH "stale lookup")
+find_package(navatala_gpu 0.4.0 EXACT CONFIG REQUIRED COMPONENTS community)
+if(NOT navatala_gpu_BACKEND STREQUAL EXPECT_BACKEND)
+    message(FATAL_ERROR "Unexpected installed Community backend")
+endif()
+add_executable(consumer main.cpp probe.c)
+target_link_libraries(consumer PRIVATE navatala_gpu::runtime navatala_gpu::host)
+if(NOT NAVATALA_GPU_PACKAGE_TOOL STREQUAL EXPECT_PACKAGE_TOOL)
+    message(FATAL_ERROR "Unexpected installed Community package tool")
+endif()

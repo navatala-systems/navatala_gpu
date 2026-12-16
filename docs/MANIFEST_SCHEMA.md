@@ -188,11 +188,10 @@ the emitter is expected to validate that:
 
 - Every entry in `symbolToContractId` has a matching binding in the `bindings`
   array of `api_manifest.json`.
-- No public name (`<module>.<pythonName>`) contains private namespace,
-  private IR-type, or generator-content tells.
+- No public name (`<module>.<pythonName>`) references internal namespaces,
+  compiler types, or build paths.
 - `abiVersion` in both manifests agrees with `NAVATALA_GPU_FFI_ABI_VERSION`
   in `navatala/navatala_ffi.h`.
 
 The binding-manifest validator checks these rules before staging the public
-tree. The `navatala_gpu/tools/check_generated_content_tells.sh` script also
-enforces the public-name rule against the published tree.
+tree.

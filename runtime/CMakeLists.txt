@@ -13,7 +13,7 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/cmake/NavatalaReleaseVersion.cmake")
 elseif(GPU_RUNTIME_PROFILE STREQUAL "SEALED_EXACT")
     message(FATAL_ERROR "SEALED_EXACT requires the recorded release-version transform")
 else()
-    set(NAVATALA_GPU_RELEASE_VERSION "0.1.6")
+    set(NAVATALA_GPU_RELEASE_VERSION "0.4.0")
 endif()
 project(gpu_runtime VERSION ${NAVATALA_GPU_RELEASE_VERSION} LANGUAGES CXX)
 
@@ -255,6 +255,8 @@ target_compile_definitions(gpu_runtime PRIVATE
 )
 
 target_link_libraries(gpu_runtime PRIVATE ${BACKEND_LIBS})
+# Read by tests that must know whether vendor BLAS was compiled in.
+set_property(TARGET gpu_runtime PROPERTY NAVATALA_GPU_HAVE_ROCBLAS ${GPU_RUNTIME_HAVE_ROCBLAS})
 
 if(UNIX AND NOT APPLE AND GPU_RUNTIME_HIDE_INTERNAL_SYMBOLS AND NOT GPU_RUNTIME_BUILD_TESTS)
     set(GPU_RUNTIME_EXPORTS_MAP "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gpu_runtime_exports.map")

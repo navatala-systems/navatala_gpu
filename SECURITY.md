@@ -7,13 +7,13 @@ Security reports are welcome even during the alpha period.
 
 | Version | Supported |
 | --- | --- |
-| `0.1.x` developer preview | Security fixes are handled on a best-effort basis before the first stable release. |
+| `0.4.x` and `0.2.x` | Please include the exact version and backend in your report. |
 
 ## Reporting A Vulnerability
 
 Please report suspected vulnerabilities privately by email to:
 
-`security@navatalasystems.com`
+`info@navatala.com`
 
 Include, where possible:
 
